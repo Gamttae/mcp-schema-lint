@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-schema-lint"
+version = "0.1.0"
+description = "Static linter for MCP tool schemas and LLM tool definitions: catch the schema mistakes that make models call tools wrongly"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Gamttae" }]
+keywords = ["mcp", "model-context-protocol", "json-schema", "llm", "linter", "tools"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "License :: OSI Approved :: MIT License",
+    "Environment :: Console",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+mcp-schema-lint = "mcp_schema_lint.cli:cli"
+
+[tool.setuptools]
+packages = ["mcp_schema_lint"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# UP031/UP045 are deliberately off: %-formatting keeps the report tables readable
+# and Optional[...] keeps the annotations honest on Python 3.9.
+ignore = ["UP006", "UP007", "UP035", "UP031", "UP045"]

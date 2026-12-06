@@ -1,0 +1,58 @@
+{
+  "tools": [
+    {
+      "name": "search_docs",
+      "description": "Search the product documentation and return the best matching passages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Natural-language search query."
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "set_threshold",
+      "description": "Set an alert threshold. Applied after 2024-11-01 09:00 server time.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "description": "Threshold value."
+          }
+        },
+        "required": ["value", "units"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "route_ticket",
+      "description": "Route a ticket to a queue.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "description": "Where to route.",
+            "anyOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "properties": { "queue": { "type": "string", "description": "Queue id." } },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["target"]
+      }
+    }
+  ]
+}
