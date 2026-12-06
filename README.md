@@ -15,10 +15,10 @@ $ mcp-schema-lint examples/tools.json
                      missing "additionalProperties": false; strict/structured-output mode rejects undeclared keys
   INFO   MCP006  $.tools[0].inputSchema
                      3 objects in this schema are not in canonical key order; `mcp-schema-lint --format canonical` rewrites them
-  INFO   MCP004  $.tools[0].inputSchema.properties.limit
-                     parameter description is missing; models guess the intent and call it wrongly
   INFO   MCP007  $.tools[0].inputSchema.properties.limit
                      property is not required but not marked optional/nullable; say "optional" in the description or add a default
+  INFO   MCP009  $.tools[0].inputSchema.properties.limit
+                     parameter description is missing; models guess the intent and call it wrongly
   INFO   MCP008  $.tools[1].description
                      tool description contains a clock time ('09:00'); changing text breaks prompt-cache prefixes
   INFO   MCP008  $.tools[1].description
@@ -104,14 +104,16 @@ Format detection is automatic and per tool; a directory may mix formats.
 | `MCP002` | warn (top level), info (nested) | `additionalProperties: false` missing, or explicitly `true` |
 | `MCP003` | error | `required` names that are not declared in `properties` |
 | `MCP004` | warn | Tool description missing, or longer than 300 chars |
-| `MCP004` | info | Parameter description missing |
 | `MCP005` | warn | `anyOf`/`oneOf` (nested or top level), `patternProperties`, circular `$ref`, schema depth ≥ 4 |
 | `MCP006` | info | Objects not in canonical key order (key order in the cached prompt prefix) |
 | `MCP007` | info | Optional properties with no "optional"/"nullable" note and no default |
 | `MCP008` | info | Descriptions carrying dates, clock times, "last updated" wording or epoch numbers — changing text invalidates the prompt cache |
+| `MCP009` | info | Parameter (property) description missing, or longer than 300 chars |
 
 Every finding carries a JSON path into your own file (`$.tools[1].inputSchema.required[1]`),
-so you can jump straight to the line that is wrong.
+so you can jump straight to the line that is wrong. Each id answers one question: `MCP004` is
+the tool description, `MCP009` is a single parameter's description, so a report line's rule
+says whether to rewrite the tool or one of its arguments.
 
 ## Token budget
 
@@ -181,7 +183,7 @@ both the report and the exit-code decision.
 ## Development
 
 ```bash
-python -m pytest        # 137 tests
+python -m pytest        # 142 tests
 ruff check .            # clean
 ```
 

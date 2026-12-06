@@ -149,7 +149,7 @@ def test_mcp007_nullable_anyof_documents_it(make_tool):
     assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP007") == []
 
 
-# ---------------------------------------------------------------- MCP004
+# ---------------------------------------------------------------- MCP004 / MCP009
 
 
 def test_mcp004_missing_tool_description(make_tool):
@@ -177,13 +177,49 @@ def test_mcp004_boundary_300_chars(make_tool):
     assert only(lint_tool(tool), "MCP004") == []
 
 
-def test_mcp004_missing_parameter_description(make_tool):
+def test_mcp004_ignores_parameter_descriptions(make_tool):
+    """MCP004 is tool-level only; a parameter places its finding under MCP009."""
     schema = clean_schema()
     del schema["properties"]["query"]["description"]
-    found = only(lint_tool(make_tool(mcp_tool(schema))), "MCP004")
+    tool = make_tool(mcp_tool(schema, description="Search the docs."))
+    assert only(lint_tool(tool), "MCP004") == []
+
+
+def test_mcp009_missing_parameter_description(make_tool):
+    schema = clean_schema()
+    del schema["properties"]["query"]["description"]
+    found = only(lint_tool(make_tool(mcp_tool(schema))), "MCP009")
     assert len(found) == 1
     assert found[0].severity == "info"
     assert found[0].path.endswith("properties.query")
+    assert "parameter description is missing" in found[0].message
+
+
+def test_mcp009_blank_parameter_description(make_tool):
+    schema = clean_schema()
+    schema["properties"]["query"]["description"] = "  "
+    found = only(lint_tool(make_tool(mcp_tool(schema))), "MCP009")
+    assert len(found) == 1
+    assert found[0].severity == "info"
+
+
+def test_mcp009_long_parameter_description(make_tool):
+    schema = clean_schema()
+    schema["properties"]["query"]["description"] = "x" * 301
+    found = only(lint_tool(make_tool(mcp_tool(schema))), "MCP009")
+    assert len(found) == 1
+    assert found[0].severity == "info"
+    assert "301 chars" in found[0].message
+
+
+def test_mcp009_boundary_300_chars(make_tool):
+    schema = clean_schema()
+    schema["properties"]["query"]["description"] = "x" * 300
+    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP009") == []
+
+
+def test_mcp009_clean_schema_has_none(make_tool):
+    assert only(lint_tool(make_tool(mcp_tool(clean_schema()))), "MCP009") == []
 
 
 # ---------------------------------------------------------------- MCP005
@@ -440,4 +476,5 @@ def test_rule_ids_are_stable():
         "MCP006",
         "MCP007",
         "MCP008",
+        "MCP009",
     }

@@ -6,7 +6,7 @@ from .loader import LintError, Tool, load_tools
 from .rules import Diagnostic, lint_tools
 from .tokens import estimate_tokens
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "Diagnostic",

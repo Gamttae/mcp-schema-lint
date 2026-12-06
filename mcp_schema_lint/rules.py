@@ -1,4 +1,4 @@
-"""Lint rules MCP001..MCP008.
+"""Lint rules MCP001..MCP009.
 
 Every diagnostic carries a rule id, a severity (``error``/``warn``/``info``) and a
 JSON path rooted at the parsed input document, for example
@@ -188,28 +188,9 @@ def _circular_refs(schema: Dict[str, Any], base: str) -> List[Tuple[str, str]]:
     return out
 
 
-def _description_diagnostics(path: str, text: Optional[str], label: str) -> List[Diagnostic]:
+def _description_drift(path: str, text: str, label: str) -> List[Diagnostic]:
+    """MCP008: wording that changes between builds breaks the cached prefix."""
     out: List[Diagnostic] = []
-    if not isinstance(text, str) or not text.strip():
-        out.append(
-            Diagnostic(
-                "MCP004",
-                "warn" if label == "tool" else "info",
-                path,
-                "%s description is missing; models guess the intent and call it wrongly" % label,
-            )
-        )
-        return out
-    if len(text) > MAX_DESCRIPTION_CHARS:
-        out.append(
-            Diagnostic(
-                "MCP004",
-                "warn",
-                path,
-                "%s description is %d chars (>%d); trim it to save context tokens"
-                % (label, len(text), MAX_DESCRIPTION_CHARS),
-            )
-        )
     for pattern, what in _DYNAMIC_PATTERNS:
         match = pattern.search(text)
         if match:
@@ -222,6 +203,60 @@ def _description_diagnostics(path: str, text: Optional[str], label: str) -> List
                     % (label, what, match.group(0)),
                 )
             )
+    return out
+
+
+def _tool_description_diagnostics(path: str, text: Optional[str]) -> List[Diagnostic]:
+    """MCP004: the tool description itself — missing, or over the token budget."""
+    out: List[Diagnostic] = []
+    if not isinstance(text, str) or not text.strip():
+        out.append(
+            Diagnostic(
+                "MCP004",
+                "warn",
+                path,
+                "tool description is missing; models guess the intent and call it wrongly",
+            )
+        )
+        return out
+    if len(text) > MAX_DESCRIPTION_CHARS:
+        out.append(
+            Diagnostic(
+                "MCP004",
+                "warn",
+                path,
+                "tool description is %d chars (>%d); trim it to save context tokens"
+                % (len(text), MAX_DESCRIPTION_CHARS),
+            )
+        )
+    out.extend(_description_drift(path, text, "tool"))
+    return out
+
+
+def _parameter_description_diagnostics(path: str, text: Optional[str]) -> List[Diagnostic]:
+    """MCP009: one property's description — missing, or over the same token budget."""
+    out: List[Diagnostic] = []
+    if not isinstance(text, str) or not text.strip():
+        out.append(
+            Diagnostic(
+                "MCP009",
+                "info",
+                path,
+                "parameter description is missing; models guess the intent and call it wrongly",
+            )
+        )
+        return out
+    if len(text) > MAX_DESCRIPTION_CHARS:
+        out.append(
+            Diagnostic(
+                "MCP009",
+                "info",
+                path,
+                "parameter description is %d chars (>%d); trim it to save context tokens"
+                % (len(text), MAX_DESCRIPTION_CHARS),
+            )
+        )
+    out.extend(_description_drift(path, text, "parameter"))
     return out
 
 
@@ -346,10 +381,10 @@ def lint_tool(tool: Tool) -> List[Diagnostic]:
                             'say "optional" in the description or add a default',
                         )
                     )
-                out.extend(_description_diagnostics(ppath, prop.get("description"), "parameter"))
+                out.extend(_parameter_description_diagnostics(ppath, prop.get("description")))
 
     # ---- MCP004: tool description ------------------------------------------
-    out.extend(_description_diagnostics(tool.item_path + ".description", tool.description, "tool"))
+    out.extend(_tool_description_diagnostics(tool.item_path + ".description", tool.description))
 
     # ---- MCP005: anyOf/oneOf depth + maximum depth --------------------------
     for path, depth, where in anyof_paths:
@@ -384,7 +419,7 @@ def lint_tool(tool: Tool) -> List[Diagnostic]:
         )
 
     # ---- MCP006: key order of the schema itself -----------------------------
-    # MCP008 (description drift) is emitted from _description_diagnostics above;
+    # MCP008 (description drift) is emitted from the description helpers above;
     if unordered:
         out.append(
             Diagnostic(

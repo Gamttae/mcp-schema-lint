@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-schema-lint"
-version = "0.1.1"
+version = "0.1.2"
 description = "Static linter for MCP tool schemas and LLM tool definitions: catch the schema mistakes that make models call tools wrongly"
 readme = "README.md"
 requires-python = ">=3.9"

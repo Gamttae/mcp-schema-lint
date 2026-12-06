@@ -160,6 +160,8 @@ def test_openai_input_end_to_end(write_json, capsys):
 
 
 def test_module_entrypoint_runs():
+    from mcp_schema_lint import __version__
+
     proc = subprocess.run(
         [sys.executable, "-m", "mcp_schema_lint", "--version"],
         cwd=ROOT,
@@ -168,7 +170,7 @@ def test_module_entrypoint_runs():
         check=False,
     )
     assert proc.returncode == 0
-    assert "mcp-schema-lint 0.1.1" in proc.stdout
+    assert "mcp-schema-lint %s" % __version__ in proc.stdout
 
 
 def test_module_entrypoint_exit_codes(write_json):
