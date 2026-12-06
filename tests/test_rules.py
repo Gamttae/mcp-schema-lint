@@ -1,4 +1,4 @@
-"""Rule-by-rule tests for MCP001..MCP006."""
+"""Rule-by-rule tests for MCP001..MCP008."""
 
 from __future__ import annotations
 
@@ -96,7 +96,7 @@ def test_mcp002_schema_valued_additional_properties(make_tool):
     assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP002") == []
 
 
-# ---------------------------------------------------------------- MCP003
+# ------------------------------------------------- MCP003 / MCP007
 
 
 def test_mcp003_required_unknown_property(make_tool):
@@ -109,43 +109,44 @@ def test_mcp003_required_unknown_property(make_tool):
     assert "ghost" in errors[0].message
 
 
-def test_mcp003_undocumented_optional(make_tool):
+def test_mcp007_undocumented_optional(make_tool):
     schema = clean_schema()
     schema["properties"]["limit"] = {"type": "integer"}
-    found = only(lint_tool(make_tool(mcp_tool(schema))), "MCP003")
+    found = only(lint_tool(make_tool(mcp_tool(schema))), "MCP007")
     assert len(found) == 1
     assert found[0].severity == "info"
     assert found[0].path.endswith("properties.limit")
+    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP003") == []
 
 
-def test_mcp003_optional_word_documents_it(make_tool):
+def test_mcp007_optional_word_documents_it(make_tool):
     schema = clean_schema()
     schema["properties"]["limit"] = {
         "type": "integer",
         "description": "Optional max results.",
     }
-    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP003") == []
+    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP007") == []
 
 
-def test_mcp003_nullable_type_documents_it(make_tool):
+def test_mcp007_nullable_type_documents_it(make_tool):
     schema = clean_schema()
     schema["properties"]["cursor"] = {"type": ["string", "null"], "description": "Cursor."}
-    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP003") == []
+    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP007") == []
 
 
-def test_mcp003_default_documents_it(make_tool):
+def test_mcp007_default_documents_it(make_tool):
     schema = clean_schema()
     schema["properties"]["limit"] = {"type": "integer", "description": "Max.", "default": 10}
-    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP003") == []
+    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP007") == []
 
 
-def test_mcp003_nullable_anyof_documents_it(make_tool):
+def test_mcp007_nullable_anyof_documents_it(make_tool):
     schema = clean_schema()
     schema["properties"]["note"] = {
         "description": "Note.",
         "anyOf": [{"type": "string"}, {"type": "null"}],
     }
-    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP003") == []
+    assert only(lint_tool(make_tool(mcp_tool(schema))), "MCP007") == []
 
 
 # ---------------------------------------------------------------- MCP004
@@ -316,7 +317,7 @@ def test_mcp005_shallow_schema_clean(make_tool):
     assert found == []
 
 
-# ---------------------------------------------------------------- MCP006
+# ------------------------------------------- MCP006 / MCP008
 
 
 def test_mcp006_unsorted_keys(make_tool):
@@ -357,48 +358,48 @@ def test_mcp006_property_order(make_tool):
     assert "not in canonical key order" in found[0].message
 
 
-def test_mcp006_iso_date(make_tool):
+def test_mcp008_iso_date(make_tool):
     tool = make_tool(mcp_tool(clean_schema(), description="Scores as of 2024-05-01."))
-    found = [d for d in only(lint_tool(tool), "MCP006") if "ISO date" in d.message]
+    found = [d for d in only(lint_tool(tool), "MCP008") if "ISO date" in d.message]
     assert len(found) == 1
     assert found[0].path == "$.description"
 
 
-def test_mcp006_clock_time(make_tool):
+def test_mcp008_clock_time(make_tool):
     tool = make_tool(
         mcp_tool(clean_schema(), description="Returns the value at 09:30 on trading days.")
     )
-    found = [d for d in only(lint_tool(tool), "MCP006") if "clock time" in d.message]
+    found = [d for d in only(lint_tool(tool), "MCP008") if "clock time" in d.message]
     assert len(found) == 1
 
 
-def test_mcp006_epoch_number(make_tool):
+def test_mcp008_epoch_number(make_tool):
     tool = make_tool(mcp_tool(clean_schema(), description="Cache key 1714501800 is baked in."))
-    found = [d for d in only(lint_tool(tool), "MCP006") if "epoch" in d.message]
+    found = [d for d in only(lint_tool(tool), "MCP008") if "epoch" in d.message]
     assert len(found) == 1
 
 
-def test_mcp006_dynamic_wording(make_tool):
+def test_mcp008_dynamic_wording(make_tool):
     tool = make_tool(mcp_tool(clean_schema(), description="Weather, last updated every minute."))
-    found = [d for d in only(lint_tool(tool), "MCP006") if "dynamic wording" in d.message]
+    found = [d for d in only(lint_tool(tool), "MCP008") if "dynamic wording" in d.message]
     assert len(found) == 1
 
 
-def test_mcp006_param_description_checked(make_tool):
+def test_mcp008_param_description_checked(make_tool):
     schema = clean_schema()
     schema["properties"]["query"]["description"] = "Search as of 2024-01-01."
     found = [
-        d for d in only(lint_tool(make_tool(mcp_tool(schema))), "MCP006") if "ISO date" in d.message
+        d for d in only(lint_tool(make_tool(mcp_tool(schema))), "MCP008") if "ISO date" in d.message
     ]
     assert len(found) == 1
     assert found[0].path.endswith("properties.query")
 
 
-def test_mcp006_stable_description_clean(make_tool):
+def test_mcp008_stable_description_clean(make_tool):
     tool = make_tool(
         mcp_tool(clean_schema(), description="Search the public web and return titles.")
     )
-    assert [d for d in only(lint_tool(tool), "MCP006") if d.path == "$.description"] == []
+    assert [d for d in only(lint_tool(tool), "MCP008") if d.path == "$.description"] == []
 
 
 # ---------------------------------------------------------------- aggregate
@@ -437,4 +438,6 @@ def test_rule_ids_are_stable():
         "MCP004",
         "MCP005",
         "MCP006",
+        "MCP007",
+        "MCP008",
     }

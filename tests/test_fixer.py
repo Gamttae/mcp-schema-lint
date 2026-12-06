@@ -134,3 +134,30 @@ def test_dumps_keeps_unicode_readable():
     tool = parse_document(mcp_tool(SCHEMA, description="한국어 도구"))[0]
     text = dumps(canonical_document([tool]))
     assert "한국어 도구" in text
+
+
+def test_keep_open_objects_leaves_free_form_map():
+    schema = {
+        "type": "object",
+        "properties": {"tags": {"type": "object", "description": "Arbitrary metadata."}},
+    }
+    fixed = canonicalize_schema(schema, keep_open_objects=True)
+    assert "additionalProperties" not in fixed["properties"]["tags"]
+    assert fixed["additionalProperties"] is False
+
+
+def test_keep_open_objects_leaves_explicit_open_object():
+    schema = {"type": "object", "additionalProperties": True}
+    fixed = canonicalize_schema(schema, keep_open_objects=True)
+    assert fixed["additionalProperties"] is True
+
+
+def test_keep_open_objects_does_not_skip_closed_parent():
+    schema = {"type": "object", "properties": {"q": {"type": "string"}}}
+    fixed = canonicalize_schema(schema, keep_open_objects=True)
+    assert fixed["additionalProperties"] is False
+
+
+def test_default_closes_free_form_map():
+    fixed = canonicalize_schema({"type": "object", "properties": {"tags": {"type": "object"}}})
+    assert fixed["properties"]["tags"]["additionalProperties"] is False

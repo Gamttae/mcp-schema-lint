@@ -1,4 +1,4 @@
-"""Lint rules MCP001..MCP006.
+"""Lint rules MCP001..MCP008.
 
 Every diagnostic carries a rule id, a severity (``error``/``warn``/``info``) and a
 JSON path rooted at the parsed input document, for example
@@ -215,7 +215,7 @@ def _description_diagnostics(path: str, text: Optional[str], label: str) -> List
         if match:
             out.append(
                 Diagnostic(
-                    "MCP006",
+                    "MCP008",
                     "info",
                     path,
                     "%s description contains %s (%r); changing text breaks prompt-cache prefixes"
@@ -310,7 +310,8 @@ def lint_tool(tool: Tool) -> List[Diagnostic]:
                 )
             )
 
-        # MCP003: required / optional documentation
+        # MCP003: required names must exist in properties
+        # MCP007: optional properties should be marked optional/nullable
         props = node.get("properties")
         required = node.get("required")
         required_names = set()
@@ -338,7 +339,7 @@ def lint_tool(tool: Tool) -> List[Diagnostic]:
                 if name not in required_names and not _optional_hint(prop):
                     out.append(
                         Diagnostic(
-                            "MCP003",
+                            "MCP007",
                             "info",
                             ppath,
                             "property is not required but not marked optional/nullable; "
@@ -383,6 +384,7 @@ def lint_tool(tool: Tool) -> List[Diagnostic]:
         )
 
     # ---- MCP006: key order of the schema itself -----------------------------
+    # MCP008 (description drift) is emitted from _description_diagnostics above;
     if unordered:
         out.append(
             Diagnostic(

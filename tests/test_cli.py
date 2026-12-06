@@ -168,7 +168,7 @@ def test_module_entrypoint_runs():
         check=False,
     )
     assert proc.returncode == 0
-    assert "mcp-schema-lint 0.1.0" in proc.stdout
+    assert "mcp-schema-lint 0.1.1" in proc.stdout
 
 
 def test_module_entrypoint_exit_codes(write_json):
@@ -202,3 +202,44 @@ def test_help_exits_zero():
     with pytest.raises(SystemExit) as excinfo:
         main(["--help"])
     assert excinfo.value.code == 0
+
+
+def test_fix_out_keep_open_objects(write_json, tmp_path):
+    doc = {
+        "tools": [
+            mcp_tool(
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "description": "Q."},
+                        "meta": {"type": "object", "description": "Arbitrary metadata."},
+                    },
+                    "required": ["query"],
+                },
+                description="Search.",
+            )
+        ]
+    }
+    path = write_json(doc)
+    out = tmp_path / "fixed.json"
+    assert main([path, "--fix-out", str(out), "--keep-open-objects"]) == EXIT_OK
+    fixed = json.loads(out.read_text(encoding="utf-8"))
+    schema = fixed["tools"][0]["inputSchema"]
+    assert schema["additionalProperties"] is False
+    assert "additionalProperties" not in schema["properties"]["meta"]
+
+
+def test_fix_out_defaults_to_closing_every_object(write_json, tmp_path):
+    doc = {
+        "tools": [
+            mcp_tool(
+                {"type": "object", "properties": {"meta": {"type": "object"}}},
+                description="Search.",
+            )
+        ]
+    }
+    path = write_json(doc)
+    out = tmp_path / "fixed.json"
+    assert main([path, "--fix-out", str(out)]) == EXIT_OK
+    fixed = json.loads(out.read_text(encoding="utf-8"))
+    assert fixed["tools"][0]["inputSchema"]["properties"]["meta"]["additionalProperties"] is False

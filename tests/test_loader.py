@@ -165,5 +165,5 @@ def test_load_dash_reads_stdin():
 def test_directory_without_json_raises(tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
-    with pytest.raises(LintError, match="no .json files"):
+    with pytest.raises(LintError, match="no .json or .toml files"):
         load_tools([str(empty)])

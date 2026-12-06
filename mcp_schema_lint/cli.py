@@ -49,6 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--fix-out", metavar="PATH", default=None, help="write the canonical fixed JSON to PATH"
     )
     parser.add_argument(
+        "--keep-open-objects",
+        action="store_true",
+        help="with --fix-out/--format canonical, leave object schemas that are open by "
+        "design untouched (no properties declared, or additionalProperties true/schema)",
+    )
+    parser.add_argument(
         "--min-severity",
         choices=("info", "warn", "error"),
         default="info",
@@ -138,10 +144,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return EXIT_INPUT
 
     if args.format == "canonical":
-        sys.stdout.write(dumps(canonical_document(tools)))
+        fixed = dumps(canonical_document(tools, args.keep_open_objects))
+        sys.stdout.write(fixed)
         if args.fix_out:
             with open(args.fix_out, "w", encoding="utf-8") as fh:
-                fh.write(dumps(canonical_document(tools)))
+                fh.write(fixed)
         return EXIT_OK
 
     all_diagnostics = _lint(tools)
@@ -150,7 +157,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.fix_out:
         with open(args.fix_out, "w", encoding="utf-8") as fh:
-            fh.write(dumps(canonical_document(tools)))
+            fh.write(dumps(canonical_document(tools, args.keep_open_objects)))
 
     total_tokens = token_report(tools)["total"]
     code = _exit_code(diagnostics, total_tokens, args.budget, args.strict)

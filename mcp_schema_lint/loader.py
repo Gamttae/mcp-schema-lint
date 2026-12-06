@@ -1,4 +1,4 @@
-"""Load tool definitions from JSON files, directories or stdin.
+"""Load tool definitions from JSON or TOML files, directories or stdin.
 
 Three definition formats are understood and normalised into :class:`Tool`:
 
@@ -8,6 +8,10 @@ Three definition formats are understood and normalised into :class:`Tool`:
 
 Containers may be a bare list, ``{"tools": [...]}``, ``{"functions": [...]}`` or an
 MCP ``tools/list`` response ``{"result": {"tools": [...]}}``.
+
+``.toml`` files hold the same shapes as TOML tables (``[[tools]]`` arrays of tables) and
+need Python 3.11+ for the standard-library ``tomllib`` parser; older interpreters get a
+clear error instead of a wrong guess.
 """
 
 from __future__ import annotations
@@ -16,6 +20,19 @@ import json
 import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
+
+try:  # Python 3.11+
+    import tomllib
+
+    TOML_SUPPORTED = True
+except ModuleNotFoundError:  # pragma: no cover - only on Python 3.9/3.10
+    tomllib = None  # type: ignore[assignment]
+    TOML_SUPPORTED = False
+
+TOML_HINT = (
+    "TOML input needs Python 3.11+ (the standard-library tomllib parser); "
+    "run this command with Python 3.11 or later, or convert the file to JSON"
+)
 
 FORMAT_OPENAI = "openai"
 FORMAT_ANTHROPIC = "anthropic"
@@ -178,12 +195,32 @@ def _expand_paths(paths: List[str]) -> List[str]:
             found = []
             for root, _dirs, names in os.walk(path):
                 for name in sorted(names):
-                    if name.lower().endswith(".json"):
+                    if name.lower().endswith((".json", ".toml")):
                         found.append(os.path.join(root, name))
             files.extend(sorted(found))
         else:
             files.append(path)
     return files
+
+
+def load_toml_file(path: str) -> Any:
+    """Parse a TOML file into the same JSON-like document shapes as JSON input."""
+    if tomllib is None:  # pragma: no cover - only on Python 3.9/3.10
+        raise LintError("%s: %s" % (path, TOML_HINT))
+    try:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+    except OSError as exc:
+        raise LintError("cannot read %s: %s" % (path, exc)) from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise LintError("%s: invalid TOML: %s" % (path, exc)) from exc
+
+
+def load_document(path: str) -> Any:
+    """Load one input file, choosing the parser from its extension."""
+    if path.lower().endswith(".toml"):
+        return load_toml_file(path)
+    return load_json_file(path)
 
 
 def load_tools(paths: Optional[List[str]] = None, stdin_text: Optional[str] = None) -> List[Tool]:
@@ -202,7 +239,7 @@ def load_tools(paths: Optional[List[str]] = None, stdin_text: Optional[str] = No
 
     files = _expand_paths(paths)
     if not files:
-        raise LintError("no .json files found under: %s" % ", ".join(paths))
+        raise LintError("no .json or .toml files found under: %s" % ", ".join(paths))
     for path in files:
         if path == "-":
             if stdin_text is None:
@@ -212,5 +249,5 @@ def load_tools(paths: Optional[List[str]] = None, stdin_text: Optional[str] = No
         elif not os.path.exists(path):
             raise LintError("cannot read %s: no such file or directory" % path)
         else:
-            tools.extend(parse_document(load_json_file(path), path))
+            tools.extend(parse_document(load_document(path), path))
     return tools

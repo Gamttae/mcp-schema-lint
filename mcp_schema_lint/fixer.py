@@ -40,32 +40,56 @@ def _is_object_schema(node: Dict[str, Any]) -> bool:
     return "properties" in node
 
 
-def canonicalize_schema(schema: Any) -> Any:
-    """Return a copy with sorted keys and ``additionalProperties: false`` filled in."""
+def canonicalize_schema(schema: Any, keep_open_objects: bool = False) -> Any:
+    """Return a copy with sorted keys and ``additionalProperties: false`` filled in.
+
+    With ``keep_open_objects=True``, object schemas that are open by design are left
+    alone: an explicit ``additionalProperties: true``/schema, or an object that declares
+    no ``properties``/``patternProperties`` at all (a free-form map such as
+    ``{"type": "object"}``).  Closing those would make them reject every key.
+    """
     if not isinstance(schema, dict):
         return schema
     out: Dict[str, Any] = {}
     for key, value in schema.items():
         if key in _MAP_KEYS and isinstance(value, dict):
             out[key] = {
-                name: canonicalize_schema(sub) if isinstance(sub, dict) else sub
+                name: canonicalize_schema(sub, keep_open_objects) if isinstance(sub, dict) else sub
                 for name, sub in value.items()
             }
         elif key in _LIST_KEYS and isinstance(value, list):
-            out[key] = [canonicalize_schema(sub) if isinstance(sub, dict) else sub for sub in value]
+            out[key] = [
+                canonicalize_schema(sub, keep_open_objects) if isinstance(sub, dict) else sub
+                for sub in value
+            ]
         elif key in _SINGLE_KEYS and isinstance(value, dict):
-            out[key] = canonicalize_schema(value)
+            out[key] = canonicalize_schema(value, keep_open_objects)
         elif key == "items" and isinstance(value, list):
-            out[key] = [canonicalize_schema(sub) if isinstance(sub, dict) else sub for sub in value]
+            out[key] = [
+                canonicalize_schema(sub, keep_open_objects) if isinstance(sub, dict) else sub
+                for sub in value
+            ]
         else:
             out[key] = value
-    if _is_object_schema(out) and "additionalProperties" not in out:
+    if (
+        _is_object_schema(out)
+        and "additionalProperties" not in out
+        and not (keep_open_objects and _is_open_by_design(out))
+    ):
         out["additionalProperties"] = False
     return {key: out[key] for key in sorted(out)}
 
 
-def _render_tool(tool: Tool) -> Dict[str, Any]:
-    fixed = canonicalize_schema(tool.schema)
+def _is_open_by_design(node: Dict[str, Any]) -> bool:
+    """True for object schemas whose openness carries meaning, not an omission."""
+    extra = node.get("additionalProperties")
+    if extra is True or isinstance(extra, dict):
+        return True
+    return "properties" not in node and "patternProperties" not in node
+
+
+def _render_tool(tool: Tool, keep_open_objects: bool = False) -> Dict[str, Any]:
+    fixed = canonicalize_schema(tool.schema, keep_open_objects)
     if tool.format == FORMAT_OPENAI and isinstance(tool.raw.get("function"), dict):
         rendered = dict(tool.raw)
         function = dict(tool.raw["function"])
@@ -94,9 +118,9 @@ def _wrap(tools: List[Dict[str, Any]], container: str) -> Any:
     return tools
 
 
-def canonical_document(tools: List[Tool]) -> Any:
+def canonical_document(tools: List[Tool], keep_open_objects: bool = False) -> Any:
     """Build the fixed document, keeping the input container shape."""
-    rendered = [_render_tool(tool) for tool in tools]
+    rendered = [_render_tool(tool, keep_open_objects) for tool in tools]
     containers = {tool.container for tool in tools}
     if len(containers) == 1:
         return _wrap(rendered, containers.pop())
